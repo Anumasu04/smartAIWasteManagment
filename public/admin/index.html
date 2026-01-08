@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admin Dashboard</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+  <style>
+    body { font-family: Arial; background:#f4f4f4; padding:20px }
+    .cards { display:flex; gap:15px; flex-wrap:wrap }
+    .card {
+      background:#fff; padding:15px; width:240px;
+      border-radius:10px; box-shadow:0 0 10px rgba(0,0,0,.1)
+    }
+    .FULL { color:red; font-weight:bold }
+    .MEDIUM { color:orange; font-weight:bold }
+    .EMPTY { color:green; font-weight:bold }
+    #map { height:450px; margin-top:20px; border-radius:10px }
+  </style>
+</head>
+
+<body>
+
+<h2>🧑‍💼 Admin Dashboard</h2>
+
+<div class="cards" id="cards"></div>
+<div id="map"></div>
+
+<script>
+/* 🔥 FIREBASE CONFIG */
+firebase.initializeApp({
+  apiKey: "AIzaSyDVdJeLfdjoIv-riQQIAsKXJ_lQO86sCa4",
+  authDomain: "smartwasteai-ca944.firebaseapp.com",
+  databaseURL: "https://smartwasteai-ca944-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "smartwasteai-ca944"
+});
+
+const binsRef = firebase.database().ref("bins");
+const driversRef = firebase.database().ref("drivers");
+
+/* 🗺️ MAP */
+const map = L.map("map").setView([17.385,78.4867],13);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+
+/* 🧠 STATE */
+const binMarkers = {};
+const driverMarkers = {};
+const driverRoutes = {};
+const alerted = {};     // now silent
+const frozenFill = {};
+let driversCache = {};
+
+/* 👨‍✈️ DRIVER CACHE */
+driversRef.on("value", snap => {
+  driversCache = {};
+  snap.forEach(c => driversCache[c.key] = c.val());
+});
+
+/* 🗑️ BINS */
+binsRef.on("value", snapshot => {
+  const cards = document.getElementById("cards");
+  cards.innerHTML = "";
+
+  snapshot.forEach(child => {
+    const id = child.key;
+    const d = child.val();
+    if (!d || !d.location) return;
+
+    /* 🔒 FREEZE FILL WHEN FULL */
+    if (d.status === "FULL" && frozenFill[id] === undefined) {
+      frozenFill[id] = d.fill_level;
+    }
+    if (d.status !== "FULL") {
+      frozenFill[id] = d.fill_level;
+    }
+
+    const fillText =
+      d.status === "FULL"
+        ? `<i>Hidden (Waiting for collection)</i>`
+        : `${frozenFill[id]}%`;
+
+    const driver = driversCache[d.assigned_to];
+    const driverStatus = d.assigned_to ? driver?.status || "—" : "—";
+
+    const collectedInfo = d.last_collected
+      ? `<br><small style="color:green;">
+           ✔ Collected at ${new Date(d.last_collected).toLocaleTimeString()}
+         </small>`
+      : "";
+
+    cards.innerHTML += `
+      <div class="card">
+        <b>${id}</b><br><br>
+        Fill Level: ${fillText}<br>
+        Status: <span class="${d.status}">${d.status}</span><br>
+        Assigned To: ${d.assigned_to || "None"}<br>
+        Driver Status: ${driverStatus}
+        ${collectedInfo}
+      </div>
+    `;
+
+    /* 🔕 NO POPUP — SILENT STATE */
+    if (d.status === "FULL") {
+      alerted[id] = true;
+    } else {
+      alerted[id] = false;
+    }
+
+    /* 📍 BIN MARKER */
+    if (!binMarkers[id]) {
+      binMarkers[id] = L.marker([d.location.lat,d.location.lng])
+        .addTo(map).bindPopup(`🗑️ ${id}`);
+    } else {
+      binMarkers[id].setLatLng([d.location.lat,d.location.lng]);
+    }
+  });
+});
+
+/* 🚛 DRIVERS + ROUTES */
+driversRef.on("value", snapshot => {
+  snapshot.forEach(child => {
+    const id = child.key;
+    const d = child.val();
+    if (!d?.lat || !d?.lng) return;
+
+    if (!driverMarkers[id]) {
+      driverMarkers[id] = L.marker([d.lat,d.lng],{
+        icon:L.icon({
+          iconUrl:"https://maps.gstatic.com/mapfiles/ms2/micons/truck.png",
+          iconSize:[40,40]
+        })
+      }).addTo(map).bindPopup(`🚛 ${id}`);
+    } else {
+      driverMarkers[id].setLatLng([d.lat,d.lng]);
+    }
+
+    if (d.route && Array.isArray(d.route)) {
+      if (driverRoutes[id]) map.removeLayer(driverRoutes[id]);
+      driverRoutes[id] = L.polyline(d.route,{
+        color:getColor(id), weight:5
+      }).addTo(map);
+    } else if (driverRoutes[id]) {
+      map.removeLayer(driverRoutes[id]);
+      delete driverRoutes[id];
+    }
+  });
+});
+
+/* 🎨 ROUTE COLORS */
+function getColor(id){
+  const c=["blue","green","red","orange","purple"];
+  return c[[...id].reduce((a,b)=>a+b.charCodeAt(0),0)%c.length];
+}
+</script>
+
+</body>
+</html>

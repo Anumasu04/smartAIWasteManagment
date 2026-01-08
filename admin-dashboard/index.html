@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard – Smart Waste</title>
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- LEAFLET -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+
+<body>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <a href="../website/index.html" class="brand">
+      <i class="fas fa-recycle"></i> <span>SmartWaste</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="#" class="active"><i class="fas fa-chart-pie"></i> Overview</a></li>
+      <li><a href="#"><i class="fas fa-trash"></i> Bins Management</a></li>
+      <li><a href="#"><i class="fas fa-truck"></i> Drivers</a></li>
+      <li><a href="#"><i class="fas fa-users"></i> Users</a></li>
+      <li><a href="#"><i class="fas fa-cog"></i> Settings</a></li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <header>
+      <div>
+        <h2>Dashboard Overview</h2>
+        <p style="color: #6b7280; margin-top: 5px;">Welcome back, Admin</p>
+      </div>
+      <div class="user-profile">
+        <i class="fas fa-bell" style="font-size: 1.2rem; color: #6b7280; margin-right: 20px; cursor: pointer;"></i>
+        <img src="assets/admin-analytics.png"
+          style="width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--primary);" alt="Admin">
+      </div>
+    </header>
+
+    <div class="dashboard-grid">
+
+      <!-- 🌍 BIG MAP SECTION (Full Width) -->
+      <div class="section-card map-container">
+        <div class="section-header">
+          <h3><i class="fas fa-map-marked-alt"></i> Live City Tracking</h3>
+          <button class="btn-refresh">Refresh View</button>
+        </div>
+        <div id="map"></div>
+      </div>
+
+      <!-- 📊 STATS & ANALYTICS ROW -->
+      <div class="stats-row">
+
+        <!-- Live Stats -->
+        <div class="stat-card tilt-card">
+          <div class="stat-icon"><i class="fas fa-trash-alt"></i></div>
+          <div class="stat-info">
+            <h3 id="total-bins">0</h3>
+            <p>Total Bins</p>
+          </div>
+        </div>
+
+        <div class="stat-card tilt-card">
+          <div class="stat-icon" style="color: #ef4444; background: #fee2e2;"><i class="fas fa-exclamation-circle"></i>
+          </div>
+          <div class="stat-info">
+            <h3 id="critical-bins" style="color: #ef4444;">0</h3>
+            <p>Critical Level</p>
+          </div>
+        </div>
+
+        <div class="stat-card tilt-card">
+          <div class="stat-icon" style="color: #3b82f6; background: #dbeafe;"><i class="fas fa-truck-moving"></i></div>
+          <div class="stat-info">
+            <h3 style="color: #3b82f6;">4</h3>
+            <p>Active Trucks</p>
+          </div>
+        </div>
+
+        <!-- 3D Graphic Card -->
+        <div class="stat-card tilt-card" style="background: linear-gradient(135deg, #1e293b, #0f172a); color: white;">
+          <div class="stat-info">
+            <h3 style="color: #4ade80;">98%</h3>
+            <p style="color: #94a3b8;">AI Accuracy</p>
+          </div>
+          <i class="fas fa-robot" style="font-size: 2.5rem; color: #4ade80; opacity: 0.8;"></i>
+        </div>
+
+      </div>
+
+      <!-- 📋 BIN LIST & ALERTS -->
+      <div class="bottom-grid">
+        <div class="section-card tilt-card">
+          <h3><i class="fas fa-clipboard-list"></i> Real-time Bin Status</h3>
+          <div id="bins-container" class="custom-scrollbar">
+            <p style="text-align: center; color: #888;">Connecting to satellite...</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FIREBASE SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+  <script>
+    // 🔥 FIREBASE CONFIG
+    const firebaseConfig = {
+      apiKey: "AIzaSyDVdJeLfdjoIv-riQQIAsKXJ_lQO86sCa4",
+      authDomain: "smartwasteai-ca944.firebaseapp.com",
+      databaseURL: "https://smartwasteai-ca944-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "smartwasteai-ca944",
+      storageBucket: "smartwasteai-ca944.firebasestorage.app",
+      messagingSenderId: "151225644358",
+      appId: "1:151225644358:web:0fa758ced4be1d6651a147"
+    };
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+
+    const dbRef = firebase.database().ref("bins");
+    let map;
+    let markers = {};
+
+    function initMap() {
+      map = L.map("map").setView([17.3850, 78.4867], 13);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "© OpenStreetMap"
+      }).addTo(map);
+    }
+
+    dbRef.on("value", snapshot => {
+      const bins = snapshot.val();
+      if (!bins) return;
+
+      const container = document.getElementById("bins-container");
+      container.innerHTML = "";
+
+      let total = 0;
+      let critical = 0;
+
+      if (!map) initMap();
+
+      Object.keys(bins).forEach(binId => {
+        const data = bins[binId];
+        const fill = data.fill_level;
+        const lat = data.location.lat;
+        const lng = data.location.lng;
+
+        total++;
+        if (fill >= 75) critical++;
+
+        // Status
+        let statusClass = fill >= 75 ? "status-full" : "status-empty";
+        let statusText = fill >= 75 ? "Critical" : "Normal";
+        let iconColor = fill >= 75 ? "#ef4444" : "#16a34a";
+
+        // List Item
+        const item = document.createElement("div");
+        item.className = "bin-card";
+        item.innerHTML = `
+            <div>
+                <div style="font-weight: 600;">Bin #${binId}</div>
+                <div style="font-size: 0.85rem; color: #6b7280;">Fill Level: ${fill}%</div>
+            </div>
+            <span class="status-badge ${statusClass}">${statusText}</span>
+        `;
+        container.appendChild(item);
+
+        // Map Marker
+        if (markers[binId]) {
+          markers[binId].setLatLng([lat, lng]);
+        } else {
+          // Custom color marker logic could go here, sticking to default for now
+          markers[binId] = L.marker([lat, lng])
+            .addTo(map)
+            .bindPopup(`<b>Bin ${binId}</b><br>Level: ${fill}%`);
+        }
+      });
+
+      // Update Stats
+      document.getElementById("total-bins").innerText = total;
+      document.getElementById("critical-bins").innerText = critical;
+    });
+  </script>
+</body>
+
+</html>

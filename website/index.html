@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Waste AI - Premium Classification</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">
+      <i class="fas fa-recycle"></i> <span>SmartWaste<span class="highlight">Portal</span></span>
+    </div>
+  </header>
+
+  <main>
+    <div class="portal-container">
+      <div class="portal-header">
+        <h1>Smart Waste <span class="text-gradient">Ecosystem</span></h1>
+        <p>Select a module to proceed</p>
+      </div>
+
+      <div class="cards-grid">
+        <!-- Card 1: AI Scanner (Public) -->
+        <div class="card-3d" onclick="toggleScanner()">
+          <div class="card-image">
+            <img src="assets/scanner-icon.png" class="main-icon" alt="AI Scanner">
+            <img src="assets/leaf.png" class="decor-icon" style="top: 0; right: 20px; width: 30px;" alt="">
+            <img src="assets/cloud.png" class="decor-icon"
+              style="bottom: 10px; left: 20px; width: 40px; animation-delay: 1s;" alt="">
+          </div>
+          <div class="card-info">
+            <h3>AI Waste Scanner</h3>
+            <p>Upload waste images for instant classification.</p>
+            <span class="link-text">Launch Scanner <i class="fas fa-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <!-- Card 2: Admin Dashboard -->
+        <div class="card-3d" onclick="window.location.href='../admin-dashboard/index.html'">
+          <div class="card-image">
+            <img src="assets/admin-icon.png" class="main-icon" alt="Admin Dashboard">
+            <img src="assets/gear.png" class="decor-icon" style="top: -10px; left: 10px; width: 35px;" alt="">
+            <img src="assets/chart.png" class="decor-icon"
+              style="bottom: 20px; right: 10px; width: 45px; animation-delay: 1.5s;" alt="">
+          </div>
+          <div class="card-info">
+            <h3>Admin Dashboard</h3>
+            <p>Monitor bins, routes, and system analytics.</p>
+            <span class="link-text">Access Panel <i class="fas fa-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <!-- Card 3: Driver App -->
+        <div class="card-3d" onclick="window.location.href='../driver-app/index.html'">
+          <div class="card-image">
+            <img src="assets/driver-icon.png" class="main-icon" alt="Driver App">
+            <img src="assets/cloud.png" class="decor-icon" style="top: 10px; right: 10px; width: 45px;" alt="">
+            <img src="assets/gear.png" class="decor-icon"
+              style="bottom: 0px; left: 10px; width: 30px; animation-delay: 2s;" alt="">
+          </div>
+          <div class="card-info">
+            <h3>Driver Logistics</h3>
+            <p>View assigned routes and pickup requests.</p>
+            <span class="link-text">Enter App <i class="fas fa-arrow-right"></i></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hidden Scanner Modal/Section -->
+      <div id="scanner-section" class="scanner-overlay hidden">
+        <div class="scanner-modal">
+          <button class="close-btn" onclick="toggleScanner()"><i class="fas fa-times"></i></button>
+          <h2><i class="fas fa-camera"></i> AI Scanner</h2>
+
+          <div class="upload-card">
+            <label for="imageInput" class="file-drop-zone">
+              <i class="fas fa-cloud-upload-alt"></i>
+              <div class="file-label">Click to upload image</div>
+            </label>
+            <input type="file" id="imageInput" accept="image/*"
+              onchange="document.querySelector('.file-label').innerText = this.files[0].name; document.querySelector('.file-label').style.color = 'var(--primary)';">
+
+            <button onclick="analyzeWaste()" class="cta-button">
+              Analyze Waste <i class="fas fa-arrow-right"></i>
+            </button>
+
+            <div id="result-container" class="result-box hidden">
+              <div class="loader hidden" id="loader"></div>
+              <p id="result"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer>
+    <p>&copy; 2026 Smart Waste Ecosystem. Powered by Advanced AI.</p>
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    function toggleScanner() {
+      const section = document.getElementById('scanner-section');
+      section.classList.toggle('hidden');
+    }
+  </script>
+</body>
+
+</html>
